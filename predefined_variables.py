@@ -97,7 +97,7 @@ example_messages = [
     '''De ondergrondse container bij ons flatgebouw zit al een week vol. 
     Er liggen zakken naast en de meeuwen trekken alles open. Kan die snel geleegd worden?''',
     '''Godverdomme, ik ben er helemaal KLAAR mee. Vijf keer gebeld en niemand doet niks. 
-    De muren in de slaapkamer van mijn dochtertje zijn zwart van de schimmel en ze hoest de hele nacht.
+    De bovenburen maken zo veel geluid dat mijn dochter al een week amper slaapt. Dit is geen verbouwing maar een KRIMINELE BENDE. Stuur BOAS en POLITIE eropaf!!
     Ik ben zo fucking boos!''', 
     '''Al vier weekenden op rij harde muziek van een studentenhuis, tot diep in de nacht. 
     Aanbellen helpt niet. Kan handhaving langskomen?'''

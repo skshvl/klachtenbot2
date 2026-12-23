@@ -6,9 +6,9 @@ import pandas as pd
 
 
 # use AI or simple method for toxicity analysis
-USE_FANCY_AI = True
+LOAD_FANCY_AI = True
 
-if USE_FANCY_AI: # import fancy AI if desired
+if LOAD_FANCY_AI: # import fancy AI if desired
     try:
         from transformers import AutoTokenizer, AutoModelForSequenceClassification
         import torch
@@ -16,7 +16,6 @@ if USE_FANCY_AI: # import fancy AI if desired
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     except:
         print("Something went wrong with the fancy AI. Using backup toxicity algorithm.")
-        USE_FANCY_AI = False
 
 # for BACKUP to AI method, we have a simpler toxicity score
 from toxicity_backup import simple_toxicity_score
@@ -65,16 +64,18 @@ default_neighborhoods = {
 ######## FUNCTIES #########
 
 
-if USE_FANCY_AI:
+if LOAD_FANCY_AI:
 # Laad het Nederlandse toxicity model
     tokenizer = AutoTokenizer.from_pretrained("ml6team/robbert-dutch-base-toxic-comments")
     model = AutoModelForSequenceClassification.from_pretrained("ml6team/robbert-dutch-base-toxic-comments")
     model.to(device)  # This works only if model is loaded with real weights, not meta
 
 # Functie: Analyseren van toxiciteit op basis van robBERT-model. Geeft een probability score tussen 0 en 1.
-def analyze_toxicity(text):
+def analyze_toxicity(text, use_fancy_ai=True):
 
-    if USE_FANCY_AI:
+    explanation = ""
+
+    if use_fancy_ai:
         try:
             inputs = tokenizer(text, return_tensors="pt", truncation=True, padding=True, max_length=512)
             inputs = {k: v.to(device) for k, v in inputs.items()}
@@ -82,15 +83,17 @@ def analyze_toxicity(text):
                 outputs = model(**inputs)
             probabilities = torch.nn.functional.softmax(outputs.logits, dim=-1)
             toxicity_score = probabilities[0][1].item()
+            explanation = f"Toxiciteitsscore van {toxicity_score:.2f} bepaald door taalmodel 'robbert-dutch-base-toxic-comments'"
             print(f"Toxicity: {toxicity_score}")
         except: #if AI fails, use simple backup
-            toxicity_score = simple_toxicity_score(text)
+            toxicity_score, explanation = simple_toxicity_score(text)
+            explanation += " (Het taalmodel werkte niet, dus een simpler algoritme werd gebruikt)"
 
     else: # no AI use desired, use simple backup
-        toxicity_score = simple_toxicity_score(text)
+        toxicity_score, explanation = simple_toxicity_score(text)
 
 
-    return toxicity_score
+    return toxicity_score, explanation
 
 # Functie: Berekenen van de prioriteitsscore op basis van toxicity score, categorie, keywords en wijkscore. Deze score wordt afgerond tussen 1 en 10.
 def calculate_priority_score(toxicity_score, category, found_keywords, text, neighborhood_score, 
@@ -126,8 +129,12 @@ def calculate_priority_score(toxicity_score, category, found_keywords, text, nei
 
 # Functie: Analyseer klacht. Identificeert de categorie, 
 def analyze_complaint(text, updated_categories, neighborhood_score, 
-                      tox_threshold=TOX_THRESHOLD, high_priority_categories = HIGH_PRIORITY_CATEGORIES):
-    toxicity_score = analyze_toxicity(text)
+                      tox_threshold=TOX_THRESHOLD, high_priority_categories = HIGH_PRIORITY_CATEGORIES, use_fancy_ai = True):
+    
+    toxicity_score, tox_explanation  = analyze_toxicity(text, use_fancy_ai=use_fancy_ai)
+
+    # explanation str generated for curious users
+    explanation = ""
     
     # Match keywords using the updated categories
     category_matches = {
@@ -135,20 +142,26 @@ def analyze_complaint(text, updated_categories, neighborhood_score,
         for category, keywords in updated_categories.items()
     }
 
-    # Find the category with the most matches
+    # Find the category with the most matches\
+    relevant_keywords = []
     matched_category = max(category_matches, key=lambda category: len(category_matches[category]))
-    print(">> Matched category to ", matched_category)
+    print(">> Matched category to ", matched_category, "due to", category_matches)
 
+    # if no category, assign 'onbekend' and explain
     if len(category_matches) == 0:
         matched_category = "Onbekend"
-    print(f"Analyzing {text.lower()}")
-    print("All matches:", category_matches, "Which has length", len(category_matches))
-    print("Matched Category:", matched_category)
-    print("Matched Keywords:", category_matches[matched_category])
+        explanation += "Geen categorien om categorie toe te kennen\n\n"
+    elif not any(category_matches.values()): # if all match lists empty
+        matched_category = "Onbekend"
+        explanation += "Geen trefwoorden die bij een categorie horen, dus 'Onbekend\n\n'"
+    else: # if category match, explain that as well
+        # Collect relevant keywords
+        relevant_keywords = category_matches[matched_category]
+        explanation += f"Koos categorie {matched_category} vanwege trefwoorden: {", ".join(relevant_keywords)}\n\n"
 
-    
-    # Collect relevant keywords
-    relevant_keywords = category_matches[matched_category]
+    # also add toxicity explanation
+    explanation += f"**Toxiciteitsanalyse:** {tox_explanation}"
+
 
     # Calculate priority score
     priority_score = calculate_priority_score(toxicity_score, matched_category, relevant_keywords, text, neighborhood_score, 
@@ -161,6 +174,7 @@ def analyze_complaint(text, updated_categories, neighborhood_score,
         threat,
         relevant_keywords,
         toxicity_score,
-        priority_score
+        priority_score,
+        explanation
     )
 

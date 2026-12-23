@@ -29,7 +29,14 @@ with st.sidebar.expander("Hoge prioriteit categorieën", expanded=True):  # Coll
 # Toxiciteit aanpassen
 with st.sidebar.expander("Toxiciteit", expanded=False):  # Collapsed by default
     tox_threshold = st.slider("Drempel toxiciteitsscore:", min_value=0.0, max_value=1.0, value=TOX_THRESHOLD, step=0.05)
+        # toxicity algorithm selection
+    use_fancy_ai = st.toggle("Taalmodel gebruiken?", value=True)
+    if use_fancy_ai:
+        st.write("Toxiciteit wordt bepaald door taalmodel")
+    else:
+        st.write("Toxiciteit wordt bepaald door simpel algoritme")
 include_threats = st.sidebar.checkbox("Als dreigend aangemerkte berichten toevoegen aan resultaten", value=False)
+
 
 
 # Create a sidebar section to edit neighborhood scores
@@ -73,7 +80,7 @@ user_input = st.text_area("Voer hier uw klacht voor de gemeente in. Geef alstubl
 
 # Output
 if user_input:
-    advice, category, threat, found_keywords, toxicity_score, priority_score  = analyze_complaint(user_input, updated_categories, neighborhood_score, tox_threshold, high_priority_categories)
+    advice, category, threat, found_keywords, toxicity_score, priority_score, explanation  = analyze_complaint(user_input, updated_categories, neighborhood_score, tox_threshold, high_priority_categories, use_fancy_ai)
 
     # Toevoegen aan resultaten op basis van instelling
     if include_threats or not threat:
@@ -94,9 +101,12 @@ if user_input:
         if threat and include_threats:
             st.write("⚠️ LET OP: deze klacht is aangemerkt als dreigend. ⚠️")
         st.write(f"**Categorie:** {category}")
-        if found_keywords:
-            st.write(f"**Herkende trefwoorden:** {', '.join(found_keywords)}")
+        # if found_keywords:
+        #     st.write(f"**Herkende trefwoorden:** {', '.join(found_keywords)}")
         st.write(f"**Locatie van de indiener:** {user_location}\n\n")
+
+    with st.expander("Uitleg van algoritme-uitkomst"):
+        st.write(explanation)
 
 
 else:

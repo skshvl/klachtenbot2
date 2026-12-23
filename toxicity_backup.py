@@ -12,11 +12,16 @@ MEDICAL = ("kankeronderzoek", "kankerbehandeling", "kankerdiagnose")
 
 def simple_toxicity_score(text: str) -> float:
     """Return toxicity score between 0 and 1"""
+
+    explanation = ""
+
     words = [w.strip(".,!?;:\"'()") for w in text.lower().split()]
     if not words:
         return 0.0
 
     nr_hits = 0
+    flagged_words = {}
+
     for word in words:
         bad = any(b in word for b in BAD_WORDS) # check if any bad substrings are in the words of message
 
@@ -25,11 +30,16 @@ def simple_toxicity_score(text: str) -> float:
         kanker = (word.startswith("kanker") and word != "kanker"
                   and not word.startswith(MEDICAL))
         if bad or kanker:
+            flagged_words.add(word)
             nr_hits += 1
 
     score = min(1.0, 7 * nr_hits / len(words))
     print("Simple toxicity score:", score)
-    return score
+    if nr_hits == 0:
+        explanation = f"Toxiciteitsscore is {score:.2f}. Geen ongewenste woorden gesignaleerd."
+    else:
+        explanation = f"Toxiciteitsscore is {score:.2f} vanwege ongewenste onderdelen in de volgende woorden: {", ".join(flagged_words)}"
+    return score, explanation
 
 # test on some examples
 if __name__ == "__main__":
